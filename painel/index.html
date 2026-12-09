@@ -299,6 +299,14 @@ $("bt-cupons").onclick = () => {
   $("msg-cupons").className = "aviso ok"; $("msg-cupons").textContent = "✅ Cupons salvos.";
 };
 
+// ---------- link de configuração (#chave=...) — a chave nunca vai para o servidor ----------
+const hash = new URLSearchParams(location.hash.slice(1));
+if (/^github_pat_\w+$/.test(hash.get("chave") || "")) {
+  guardar("token", hash.get("chave"));
+  history.replaceState(null, "", location.pathname);
+  setTimeout(() => { $("msg").className = "aviso ok"; $("msg").textContent = "✅ Painel configurado! Agora é só colar o link de uma oferta."; }, 300);
+}
+
 // ---------- compartilhar direto do app da loja (Android) ----------
 const q = new URLSearchParams(location.search);
 const compartilhado = [q.get("title"), q.get("text"), q.get("url")].filter(Boolean).join("\n");
