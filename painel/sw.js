@@ -1,6 +1,6 @@
 // Guarda a tela do painel para abrir rápido (e sem internet). Chamadas ao GitHub nunca são guardadas.
-const CACHE = "painel-v3";
-const ARQUIVOS = ["./", "index.html", "app.js", "app.css", "manifest.json", "icone-192.png", "icone-512.png"];
+const CACHE = "painel-v4";
+const ARQUIVOS = ["./", "index.html", "app.js?v=4", "app.css?v=4", "manifest.json", "icone-192.png", "icone-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)));
@@ -17,7 +17,7 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   // rede primeiro (pega versão nova), cache se estiver sem internet
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: "no-store" })
       .then((r) => { const copia = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copia)); return r; })
       .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );

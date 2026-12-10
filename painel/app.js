@@ -598,6 +598,8 @@ TELAS.config = async (el) => {
   const q = new URLSearchParams(location.search);   // compartilhado de um app (Android)
   const comp = [q.get("title"), q.get("text"), q.get("url")].filter(Boolean).join("\n");
   if (comp) { sessionStorage.setItem("enviar_texto", comp); history.replaceState(null, "", location.pathname + "#enviar"); }
+  const tk = String(guardado("token", "")).match(/github_pat_\w+/);   // conserta chave salva junto com o link
+  if (tk) guardar("token", tk[0]); else if (guardado("token", "")) guardar("token", "");
   D.config = mesclar(PADRAO, {});
   if (guardado("token", "")) { try { await carregar(); } catch (e) { avisar("❌ " + e.message, true); } }
   abrir();
