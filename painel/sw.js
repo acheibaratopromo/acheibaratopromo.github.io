@@ -1,6 +1,6 @@
 // Guarda a tela do painel para abrir rápido (e sem internet). Chamadas ao GitHub nunca são guardadas.
-const CACHE = "painel-v5";
-const ARQUIVOS = ["./", "index.html", "app.js?v=5", "app.css?v=5", "manifest.json", "icone-192.png", "icone-512.png"];
+const CACHE = "painel-v6";
+const ARQUIVOS = ["./", "index.html", "app.js?v=6", "app.css?v=6", "manifest.json", "icone-192.png", "icone-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)));

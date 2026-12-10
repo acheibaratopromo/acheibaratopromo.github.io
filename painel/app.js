@@ -105,6 +105,12 @@ async function carregarRodadas() {
   } catch { /* sem rede */ }
 }
 async function disparar(inputs) {
+  if (D.config.servidor) {   // servidor 24h: o vigia pega o pedido no GitHub em até ~15 s
+    const id = Date.now().toString(36);
+    await gh("/contents/central/pedidos/" + id + ".json", "PUT", { message: "Pedido do painel " + id, branch: "main",
+      content: b64enc(JSON.stringify({ id, modo: inputs.modo, pedido: inputs.pedido ? JSON.parse(inputs.pedido) : null })) });
+    return;
+  }
   await gh("/actions/workflows/robo.yml/dispatches", "POST", { ref: "main", inputs });
   setTimeout(carregarRodadas, 6000);
 }
@@ -314,7 +320,7 @@ TELAS.enviar = async (el) => {
     }
     await disparar({ modo: "link", quantidade: "1", pedido: JSON.stringify(pedido) });
     const hist = guardado("hist", []); hist.unshift({ id, nome: nome || d.link, loja: CHAVE_LOJA[loja] || "Oferta", quando: new Date().toISOString() }); guardar("hist", hist.slice(0, 30));
-    avisar("✅ Enviado! O robô publica em alguns minutos e te avisa no Telegram."); location.hash = "dashboard";
+    avisar(D.config.servidor ? "✅ Enviado! O servidor publica em instantes." : "✅ Enviado! O robô publica em alguns minutos e te avisa no Telegram."); location.hash = "dashboard";
   }, ev.currentTarget);
   if (inicial) atualizar();
 };
