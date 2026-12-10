@@ -580,9 +580,15 @@ TELAS.cupons = async (el) => {
 // ------------------------------------------------------------------ CONFIGURAÇÕES
 TELAS.config = async (el) => {
   el.innerHTML = `<h1>Configurações</h1><p class="sub">A chave fica guardada só neste aparelho.</p>
-  <div class="card"><label>Chave do GitHub ou link da mensagem 🔑 do Telegram</label><input id="token" type="password" autocomplete="off" placeholder="Cole aqui" value="${esc(guardado("token", ""))}">
-    <button class="bt cheio" id="bt-salvar">Salvar e testar</button></div><div class="esp"></div>
+  <div class="card"><p class="rot">No Telegram, toque e segure o link da mensagem 🔑 → <b>Copiar</b>. Depois toque no botão abaixo.</p>
+    <button class="bt cheio" id="bt-colar-chave" style="margin:0 0 14px">📋 Colar link e entrar</button>
+    <label>Ou cole aqui a chave ou o link</label><input id="token" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_… ou https://…#chave=…" value="">
+    <button class="bt leve" id="bt-salvar">Salvar e testar</button></div><div class="esp"></div>
   <div class="card"><h2>Instalar no celular</h2><p class="rot">iPhone: Safari → Compartilhar → <b>Adicionar à Tela de Início</b>. Android: menu ⋮ → <b>Instalar app</b>. No Android dá para mandar ofertas direto pelo botão Compartilhar das lojas.</p></div>`;
+  $("#bt-colar-chave").onclick = async (ev) => {
+    try { $("#token").value = await navigator.clipboard.readText(); } catch { avisar("Não consegui ler. Toque e segure no campo abaixo → Colar.", true); return; }
+    $("#bt-salvar").click();
+  };
   $("#bt-salvar").onclick = (ev) => tentar(async () => {
     const t = ($("#token").value.match(/github_pat_\w+/) || [""])[0];   // aceita a chave ou o link inteiro da mensagem
     if (!t) throw new Error("Cole a chave (github_pat_…) ou o link da mensagem do Telegram.");
