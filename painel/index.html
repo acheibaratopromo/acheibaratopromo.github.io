@@ -4,317 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#ff5a1f">
+<meta name="theme-color" content="#101217">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Painel">
+<meta name="apple-mobile-web-app-title" content="Achei Barato">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="icon" href="icone-192.png">
-<title>Painel Achei Barato!</title>
-<style>
-  :root { --cor: #ff5a1f; --fundo: #fff7f2; --texto: #1d1d1f; --cinza: #6b6b70; --borda: #ecd9cf; --ok: #1a9c55; --erro: #d93025; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--fundo); color: var(--texto);
-         padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-  header { background: var(--cor); color: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 2; }
-  header h1 { font-size: 18px; margin: 0; flex: 1; }
-  header button { background: rgba(255,255,255,.2); color: #fff; border: 0; border-radius: 10px; padding: 8px 12px; font-size: 15px; }
-  main { max-width: 560px; margin: 0 auto; padding: 16px; }
-  .card { background: #fff; border: 1px solid var(--borda); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
-  label { display: block; font-size: 13px; color: var(--cinza); margin: 12px 0 4px; font-weight: 600; }
-  input, textarea { width: 100%; font: inherit; padding: 12px; border: 1px solid var(--borda); border-radius: 12px; background: #fff; color: var(--texto); }
-  textarea { min-height: 96px; resize: vertical; }
-  input:focus, textarea:focus { outline: 2px solid var(--cor); border-color: transparent; }
-  .linha { display: flex; gap: 10px; }
-  .linha > div { flex: 1; }
-  .botao { width: 100%; border: 0; border-radius: 14px; padding: 15px; font: 700 17px/1 inherit; background: var(--cor); color: #fff; margin-top: 14px; }
-  .botao:disabled { opacity: .5; }
-  .botao.leve { background: #fff; color: var(--cor); border: 1.5px solid var(--cor); font-weight: 600; }
-  .mini { border: 0; background: none; color: var(--cor); font: 600 14px inherit; padding: 4px 0; }
-  .loja { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 13px; font-weight: 700; color: #fff; background: var(--cinza); }
-  .loja.Shopee { background: #ee4d2d; } .loja.Amazon { background: #232f3e; } .loja.ML { background: #2d3277; color: #ffe600; } .loja.AliExpress { background: #e62e04; }
-  .aviso { font-size: 13px; color: var(--cinza); margin-top: 6px; }
-  .aviso.erro { color: var(--erro); } .aviso.ok { color: var(--ok); }
-  .foto { display: flex; align-items: center; gap: 12px; }
-  .foto img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 1px solid var(--borda); display: none; }
-  .hist { list-style: none; padding: 0; margin: 0; }
-  .hist li { padding: 10px 0; border-top: 1px solid var(--borda); font-size: 14px; display: flex; gap: 8px; align-items: flex-start; }
-  .hist li:first-child { border-top: 0; }
-  .hist .nome { flex: 1; } .hist small { color: var(--cinza); display: block; }
-  .esconde { display: none; }
-  h2 { font-size: 16px; margin: 0 0 6px; }
-  code { background: #f4eae4; padding: 1px 5px; border-radius: 6px; }
-  ol { padding-left: 20px; } ol li { margin: 6px 0; }
-</style>
+<title>Central Achei Barato!</title>
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header>
-  <h1>🛒 Painel Achei Barato!</h1>
-  <button id="bt-config" aria-label="Configurações">⚙️</button>
-</header>
-<main>
-  <!-- CONFIGURAÇÃO -->
-  <section id="tela-config" class="card esconde">
-    <h2>🔑 Chave de acesso</h2>
-    <p class="aviso">Fica guardada só neste aparelho. Sem ela o painel não faz nada.</p>
-    <label for="token">Chave do GitHub (começa com github_pat_)</label>
-    <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button class="botao" id="bt-salvar">Salvar e testar</button>
-    <p id="msg-config" class="aviso"></p>
-
-    <h2 style="margin-top:22px">🎟️ Meus cupons por loja</h2>
-    <p class="aviso">O painel preenche sozinho o cupom da loja do link. Deixe em branco se não tiver.</p>
-    <div class="linha"><div><label>Shopee</label><input data-cupom="Shopee" autocapitalize="characters"></div>
-      <div><label>Mercado Livre</label><input data-cupom="ML" autocapitalize="characters"></div></div>
-    <div class="linha"><div><label>Amazon</label><input data-cupom="Amazon" autocapitalize="characters"></div>
-      <div><label>AliExpress</label><input data-cupom="AliExpress" autocapitalize="characters"></div></div>
-    <button class="botao leve" id="bt-cupons">Salvar cupons</button>
-    <p id="msg-cupons" class="aviso"></p>
-  </section>
-
-  <!-- ENVIAR OFERTA -->
-  <section id="tela-oferta" class="card">
-    <label for="texto">Link ou texto do botão “Compartilhar”</label>
-    <textarea id="texto" placeholder="Cole aqui o que o app da loja gerou ao compartilhar (link + nome + preço)"></textarea>
-    <button class="mini" id="bt-colar">📋 Colar da área de transferência</button>
-    <div id="detalhes" class="esconde">
-      <p style="margin:12px 0 0"><span id="loja" class="loja"></span> <span id="aviso-loja" class="aviso"></span></p>
-      <label for="nome">Nome do produto</label>
-      <input id="nome" placeholder="Ex.: Air Fryer Mondial 4L">
-      <div class="linha">
-        <div><label for="de">De (R$)</label><input id="de" inputmode="decimal" placeholder="opcional"></div>
-        <div><label for="por">Por (R$)</label><input id="por" inputmode="decimal" placeholder="129,90"></div>
+<div id="app">
+  <aside id="menu">
+    <div class="marca"><img src="icone-192.png" alt=""><div><b>Achei Barato!</b><small>Central de ofertas</small></div></div>
+    <nav id="nav"></nav>
+    <div class="rodape-menu"><span id="status-robo" class="pilula">…</span></div>
+  </aside>
+  <div id="fundo-menu"></div>
+  <div id="principal">
+    <header id="topo">
+      <button id="bt-menu" class="icone" aria-label="Menu">☰</button>
+      <div class="busca">
+        <span>🔎</span>
+        <input id="busca" placeholder="Colar link do produto para enviar…" autocomplete="off">
       </div>
-      <label for="cupom">Cupom</label>
-      <input id="cupom" autocapitalize="characters" placeholder="opcional">
-      <label>Foto do produto</label>
-      <div class="foto">
-        <img id="previa" alt="">
-        <div style="flex:1">
-          <input id="foto" type="file" accept="image/*" class="esconde">
-          <button class="botao leve" style="margin:0" id="bt-foto">📷 Escolher foto</button>
-          <p id="aviso-foto" class="aviso"></p>
-        </div>
-      </div>
-    </div>
-    <button class="botao" id="bt-enviar" disabled>🚀 Mandar para o robô</button>
-    <p id="msg" class="aviso"></p>
-  </section>
-
-  <section class="card">
-    <h2>📬 Enviados</h2>
-    <ul id="hist" class="hist"><li class="aviso">Nada enviado ainda.</li></ul>
-  </section>
-
-  <section class="card">
-    <h2>💡 Como usar</h2>
-    <ol class="aviso">
-      <li>No app da loja, toque em <b>Compartilhar</b> e em <b>Copiar</b> (no Android dá para escolher o <b>Painel</b> direto).</li>
-      <li>Abra o painel e toque em <b>Colar</b>. Nome, preço e cupom são preenchidos sozinhos.</li>
-      <li>Confira, anexe a foto se quiser (sem foto: Shopee usa a do feed; as outras usam o logo) e toque em <b>Mandar</b>.</li>
-      <li>O robô publica em 2 a 5 minutos e te avisa no Telegram.</li>
-    </ol>
-    <p class="aviso"><b>Mercado Livre:</b> use o link de afiliado (<code>meli.la</code>) do botão Compartilhar da barra de afiliados. <b>AliExpress:</b> use o link do app do Portal de Afiliados.</p>
-  </section>
-</main>
-
-<script>
-const REPO = "acheibaratopromo/robo-ofertas";
-const API = "https://api.github.com/repos/" + REPO;
-const $ = (id) => document.getElementById(id);
-const guardado = (k, p) => { try { return JSON.parse(localStorage.getItem(k)) ?? p; } catch { return p; } };
-const guardar = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-let fotoBlob = null;
-
-// ---------- leitura do texto ----------
-function lojaDe(link) {
-  const h = (link.match(/^https?:\/\/([^/?#]+)/i) || [, ""])[1].toLowerCase();
-  if (/shopee|shope\.ee/.test(h)) return "Shopee";
-  if (/amazon\.|amzn\.|^a\.co$/.test(h)) return "Amazon";
-  if (/mercadoli[vb]re|meli\./.test(h)) return "ML";
-  if (/aliexpress|s\.click\.ali/.test(h)) return "AliExpress";
-  return "";
-}
-const NOME_LOJA = { Shopee: "Shopee", Amazon: "Amazon", ML: "Mercado Livre", AliExpress: "AliExpress" };
-
-function precoNum(t) {
-  t = String(t || "").replace(/R\$|\s/g, "");
-  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
-  const n = parseFloat(t);
-  return isNaN(n) ? 0 : n;
-}
-function precoTxt(n) { return n ? n.toFixed(2).replace(".", ",") : ""; }
-
-function ler(texto) {
-  const link = (texto.match(/https?:\/\/\S+/) || [""])[0];
-  let resto = texto.replace(link, " ");
-  resto = resto.replace(/\d+\s*%\s*(de\s+)?(desconto|off)/gi, " ").replace(/compre na (shopee|amazon|aliexpress)[^\n]*/gi, " ")
-               .replace(/(olha o que eu encontrei|encontrei|vi)\s+(isso\s+)?(no|na)\s+(mercado livre|amazon|shopee|aliexpress)\s*[:!.-]?/gi, " ");
-  const PRECO = /(?:r\$\s*|\bde\s+(?:r\$\s*)?|\bpor\s+(?:r\$\s*)?)(\d[\d.]*(?:,\d{1,2})?)|(\d[\d.]*,\d{2})/gi;
-  const precos = [...resto.matchAll(PRECO)].map(m => precoNum(m[1] || m[2])).filter(v => v > 0);
-  let nome = resto.replace(PRECO, " ").split("\n").map(l => l.replace(/\b(de|por)\s*$/i, "").replace(/^[\s|:–-]+|[\s|:–-]+$/g, "")).find(l => /[a-zà-ÿ]{2,}.*[a-zà-ÿ0-9]{2,}/i.test(l)) || "";
-  nome = nome.replace(/^(olha o que eu encontrei( para você| pra você)?!?|confira( este produto)?:?|veja (só|isso):?|encontrei (isso|este produto)[^!:.]*[!:.]?)\s*/i, "")
-             .replace(/\s*[-–]?\s*(no|na) (mercado livre|amazon|shopee|aliexpress)\.?.*$/i, "")
-             .replace(/\s*(entra aqui|compre aqui|acesse)\s*:?\s*$/i, "").replace(/^[\s|:–.-]+|[\s|:–.-]+$/g, "").trim();
-  const ult = precos.slice(-2);
-  return { link, nome, por: ult.length ? Math.min(...ult) : 0, de: ult.length > 1 ? Math.max(...ult) : 0 };
-}
-
-function atualizar() {
-  const d = ler($("texto").value);
-  const loja = lojaDe(d.link);
-  $("detalhes").classList.toggle("esconde", !d.link);
-  $("loja").textContent = NOME_LOJA[loja] || "Outra loja";
-  $("loja").className = "loja " + loja;
-  const avisos = { ML: d.link.includes("meli.la") ? "" : "⚠️ use o link meli.la de afiliado",
-                   Shopee: "o robô completa com o feed da Shopee", Amazon: "sua tag de afiliado entra sozinha" };
-  $("aviso-loja").textContent = avisos[loja] || "";
-  if (!$("nome").dataset.mexeu) $("nome").value = d.nome;
-  if (!$("por").dataset.mexeu) $("por").value = precoTxt(d.por);
-  if (!$("de").dataset.mexeu) $("de").value = d.de > d.por ? precoTxt(d.de) : "";
-  if (!$("cupom").dataset.mexeu) $("cupom").value = guardado("cupons", {})[loja] || "";
-  $("bt-enviar").disabled = !d.link;
-}
-["nome", "por", "de", "cupom"].forEach(id => $(id).addEventListener("input", e => e.target.dataset.mexeu = "1"));
-$("texto").addEventListener("input", atualizar);
-
-$("bt-colar").onclick = async () => {
-  try { $("texto").value = await navigator.clipboard.readText(); atualizar(); }
-  catch { $("texto").focus(); $("msg").textContent = "Toque e segure no campo e escolha Colar."; }
-};
-
-// ---------- foto (reduz para 1080 px antes de enviar) ----------
-$("bt-foto").onclick = () => $("foto").click();
-$("foto").onchange = async () => {
-  const f = $("foto").files[0];
-  if (!f) return;
-  const img = await createImageBitmap(f);
-  const esc = Math.min(1, 1080 / Math.max(img.width, img.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
-  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  fotoBlob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
-  $("previa").src = URL.createObjectURL(fotoBlob); $("previa").style.display = "block";
-  $("aviso-foto").textContent = "Foto pronta (" + Math.round(fotoBlob.size / 1024) + " KB)";
-};
-
-// ---------- GitHub ----------
-async function gh(caminho, metodo = "GET", corpo) {
-  const token = guardado("token", "");
-  if (!token) throw new Error("Configure a chave de acesso (⚙️).");
-  const r = await fetch(API + caminho, {
-    method: metodo,
-    headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
-    body: corpo ? JSON.stringify(corpo) : undefined,
-  });
-  if (!r.ok) {
-    const t = await r.text();
-    throw new Error(r.status === 401 ? "Chave inválida ou vencida." : r.status === 403 || r.status === 404 ? "A chave não tem permissão (Actions e Contents: leitura e escrita)." : "GitHub " + r.status + ": " + t.slice(0, 120));
-  }
-  return r.status === 204 ? null : r.json();
-}
-const base64 = (blob) => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(",")[1]); fr.readAsDataURL(blob); });
-
-$("bt-enviar").onclick = async () => {
-  const d = ler($("texto").value);
-  const loja = lojaDe(d.link);
-  const nome = $("nome").value.trim(), por = $("por").value.trim();
-  if (loja !== "Shopee" && (!nome || !precoNum(por))) {
-    $("msg").className = "aviso erro"; $("msg").textContent = "Preencha o nome e o preço (Por)."; return;
-  }
-  const bt = $("bt-enviar"); bt.disabled = true; $("msg").className = "aviso"; $("msg").textContent = "Enviando…";
-  try {
-    const id = Date.now().toString(36);
-    const pedido = { id, link: d.link, texto: $("texto").value.slice(0, 1500), nome, por, de: $("de").value.trim(), cupom: $("cupom").value.trim() };
-    if (fotoBlob) {
-      $("msg").textContent = "Enviando a foto…";
-      pedido.foto = "entrada/" + id + ".jpg";
-      await gh("/contents/" + pedido.foto, "PUT", { message: "Foto do painel " + id, content: await base64(fotoBlob), branch: "main" });
-    }
-    $("msg").textContent = "Chamando o robô…";
-    await gh("/actions/workflows/robo.yml/dispatches", "POST", { ref: "main", inputs: { modo: "link", quantidade: "1", pedido: JSON.stringify(pedido) } });
-    const hist = guardado("hist", []);
-    hist.unshift({ id, nome: nome || d.link, loja: NOME_LOJA[loja] || "Oferta", quando: new Date().toISOString() });
-    guardar("hist", hist.slice(0, 30));
-    $("msg").className = "aviso ok"; $("msg").textContent = "✅ Enviado! O robô publica em alguns minutos e te avisa no Telegram.";
-    $("texto").value = ""; ["nome", "por", "de", "cupom"].forEach(i => { $(i).value = ""; delete $(i).dataset.mexeu; });
-    fotoBlob = null; $("foto").value = ""; $("previa").style.display = "none"; $("aviso-foto").textContent = "";
-    atualizar(); mostrarHist(); setTimeout(acompanhar, 8000);
-  } catch (e) {
-    $("msg").className = "aviso erro"; $("msg").textContent = "❌ " + e.message; bt.disabled = false;
-  }
-};
-
-// ---------- histórico + situação das rodadas ----------
-let rodadas = [];
-function mostrarHist() {
-  const hist = guardado("hist", []);
-  if (!hist.length) return;
-  $("hist").innerHTML = "";
-  for (const h of hist) {
-    const t = new Date(h.quando);
-    const run = rodadas.find(r => Math.abs(new Date(r.created_at) - t) < 90000);
-    const sit = !run ? "⏳" : run.status !== "completed" ? "🔄" : run.conclusion === "success" ? "✅" : "❌";
-    const li = document.createElement("li");
-    li.innerHTML = "<span>" + sit + "</span><span class='nome'></span>";
-    li.querySelector(".nome").textContent = h.nome;
-    const s = document.createElement("small");
-    s.textContent = h.loja + " • " + t.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-    li.querySelector(".nome").appendChild(s);
-    $("hist").appendChild(li);
-  }
-}
-async function acompanhar() {
-  try {
-    const r = await gh("/actions/workflows/robo.yml/runs?event=workflow_dispatch&per_page=20");
-    rodadas = r.workflow_runs || [];
-    mostrarHist();
-    if (rodadas.some(x => x.status !== "completed")) setTimeout(acompanhar, 20000);
-  } catch { /* sem chave ou sem rede */ }
-}
-
-// ---------- configuração ----------
-function abrirConfig(abrir) {
-  $("tela-config").classList.toggle("esconde", !abrir);
-  $("tela-oferta").classList.toggle("esconde", abrir);
-  $("token").value = guardado("token", "");
-  const cupons = guardado("cupons", {});
-  document.querySelectorAll("[data-cupom]").forEach(i => i.value = cupons[i.dataset.cupom] || "");
-}
-$("bt-config").onclick = () => abrirConfig($("tela-config").classList.contains("esconde"));
-$("bt-salvar").onclick = async () => {
-  guardar("token", $("token").value.trim());
-  $("msg-config").className = "aviso"; $("msg-config").textContent = "Testando…";
-  try {
-    await gh("/actions/workflows/robo.yml");
-    $("msg-config").className = "aviso ok"; $("msg-config").textContent = "✅ Chave funcionando!";
-    setTimeout(() => abrirConfig(false), 900); acompanhar();
-  } catch (e) { $("msg-config").className = "aviso erro"; $("msg-config").textContent = "❌ " + e.message; }
-};
-$("bt-cupons").onclick = () => {
-  const cupons = {};
-  document.querySelectorAll("[data-cupom]").forEach(i => { const v = i.value.trim().toUpperCase(); if (v) cupons[i.dataset.cupom] = v; });
-  guardar("cupons", cupons);
-  $("msg-cupons").className = "aviso ok"; $("msg-cupons").textContent = "✅ Cupons salvos.";
-};
-
-// ---------- link de configuração (#chave=...) — a chave nunca vai para o servidor ----------
-const hash = new URLSearchParams(location.hash.slice(1));
-if (/^github_pat_\w+$/.test(hash.get("chave") || "")) {
-  guardar("token", hash.get("chave"));
-  history.replaceState(null, "", location.pathname);
-  setTimeout(() => { $("msg").className = "aviso ok"; $("msg").textContent = "✅ Painel configurado! Agora é só colar o link de uma oferta."; }, 300);
-}
-
-// ---------- compartilhar direto do app da loja (Android) ----------
-const q = new URLSearchParams(location.search);
-const compartilhado = [q.get("title"), q.get("text"), q.get("url")].filter(Boolean).join("\n");
-if (compartilhado) { $("texto").value = compartilhado; history.replaceState(null, "", location.pathname); }
-
-if (!guardado("token", "")) abrirConfig(true);
-atualizar(); mostrarHist(); acompanhar();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
-</script>
+      <button id="bt-atualizar" class="icone" aria-label="Atualizar">⟳</button>
+    </header>
+    <main id="tela"></main>
+  </div>
+</div>
+<div id="aviso"></div>
+<script src="app.js"></script>
 </body>
 </html>
