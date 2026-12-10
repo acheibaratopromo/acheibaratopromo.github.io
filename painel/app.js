@@ -580,11 +580,13 @@ TELAS.cupons = async (el) => {
 // ------------------------------------------------------------------ CONFIGURAÇÕES
 TELAS.config = async (el) => {
   el.innerHTML = `<h1>Configurações</h1><p class="sub">A chave fica guardada só neste aparelho.</p>
-  <div class="card"><label>Chave do GitHub (github_pat_…)</label><input id="token" type="password" autocomplete="off" value="${esc(guardado("token", ""))}">
+  <div class="card"><label>Chave do GitHub ou link da mensagem 🔑 do Telegram</label><input id="token" type="password" autocomplete="off" placeholder="Cole aqui" value="${esc(guardado("token", ""))}">
     <button class="bt cheio" id="bt-salvar">Salvar e testar</button></div><div class="esp"></div>
   <div class="card"><h2>Instalar no celular</h2><p class="rot">iPhone: Safari → Compartilhar → <b>Adicionar à Tela de Início</b>. Android: menu ⋮ → <b>Instalar app</b>. No Android dá para mandar ofertas direto pelo botão Compartilhar das lojas.</p></div>`;
   $("#bt-salvar").onclick = (ev) => tentar(async () => {
-    guardar("token", $("#token").value.trim()); await gh("/actions/workflows/robo.yml"); avisar("✅ Chave funcionando!");
+    const t = ($("#token").value.match(/github_pat_\w+/) || [""])[0];   // aceita a chave ou o link inteiro da mensagem
+    if (!t) throw new Error("Cole a chave (github_pat_…) ou o link da mensagem do Telegram.");
+    guardar("token", t); $("#token").value = t; await gh("/actions/workflows/robo.yml"); avisar("✅ Chave funcionando!");
     await carregar(); location.hash = "dashboard";
   }, ev.currentTarget);
 };
