@@ -144,22 +144,36 @@ const precoNum = (t) => { t = String(t || "").replace(/R\$|\s/g, ""); if (t.incl
 const precoTxt = (n) => n ? n.toFixed(2).replace(".", ",") : "";
 
 // ------------------------------------------------------------------ rotas
+const ICONES = {   // ícones de traço (desenho próprio), cor vem do texto
+  dashboard: '<rect x="3" y="3" width="7" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/>',
+  enviar: '<path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
+  fila: '<path d="M21 8l-9-5-9 5 9 5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+  agenda: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  grupos: '<circle cx="9" cy="7" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1"/><path d="M16 3.5a4 4 0 0 1 0 7"/><path d="M22 21v-1a6 6 0 0 0-4-5.6"/>',
+  site: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20"/>',
+  cupons: '<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z"/><path d="M14 5v2M14 11v2M14 17v2"/>',
+  comissoes: '<path d="M12 2v20"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  envios: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
+  membros: '<path d="M3 3v18h18"/><path d="M8 17v-6M13 17V7M18 17v-4"/>',
+  ritmo: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  filtros: '<path d="M3 4h18l-7 8v6l-4 2v-8z"/>',
+  templates: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
+  config: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+};
+const icone = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONES[n] || ""}</svg>`;
 const ROTAS = [
-  ["", "Principal"],
-  ["dashboard", "📊", "Dashboard"], ["enviar", "🚀", "Enviar oferta"], ["fila", "🗂️", "Fila de ofertas"],
-  ["agenda", "⏰", "Agendamentos"], ["envios", "📬", "Envios"], ["comissoes", "💰", "Comissões"],
-  ["", "Grupos"],
-  ["grupos", "👥", "Grupos e canais"], ["membros", "📈", "Monitor de membros"], ["site", "🌐", "Site do grupo"],
-  ["", "Automação"],
-  ["ritmo", "⏱️", "Ritmo de envio"], ["filtros", "🎯", "Filtros e nichos"], ["templates", "📝", "Templates"], ["cupons", "🎟️", "Meus cupons"],
-  ["", "Sistema"],
-  ["config", "⚙️", "Configurações"],
+  ["dashboard", "Dashboard"], ["enviar", "Enviar oferta"], ["fila", "Fila de ofertas"], ["agenda", "Agendamentos"],
+  ["grupos", "Grupos e canais"], ["site", "Site do grupo"], ["cupons", "Meus cupons"],
+  ["", "Relatórios"],
+  ["comissoes", "Comissões"], ["envios", "Envios"], ["membros", "Monitor de membros"],
+  ["", "Configurações"],
+  ["ritmo", "Ritmo de envio"], ["filtros", "Filtros e nichos"], ["templates", "Templates"], ["config", "Configurações"],
 ];
 const rotaAtual = () => (location.hash.slice(1).split("?")[0] || "dashboard");
 function desenharMenu() {
   const r = rotaAtual();
   $("#nav").innerHTML = ROTAS.map(x => x[0] === "" ? `<div class="sec">${x[1]}</div>` :
-    `<a href="#${x[0]}" class="${r === x[0] ? "on" : ""}"><span class="i">${x[1]}</span>${x[2]}${x[0] === "fila" && D.fila.length ? `<span class="n">${D.fila.length}</span>` : ""}</a>`).join("");
+    `<a href="#${x[0]}" class="${r === x[0] ? "on" : ""}" title="${x[1]}">${icone(x[0])}<span class="txt">${x[1]}</span>${x[0] === "fila" && D.fila.length ? `<span class="n">${D.fila.length}</span>` : ""}</a>`).join("");
 }
 const TELAS = {};
 async function abrir() {
@@ -172,6 +186,8 @@ async function abrir() {
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", abrir);
+document.body.classList.toggle("recolhido", guardado("recolhido", false));
+$("#bt-recolher").onclick = () => { const v = !document.body.classList.contains("recolhido"); document.body.classList.toggle("recolhido", v); guardar("recolhido", v); };
 $("#bt-menu").onclick = () => document.body.classList.add("menu-aberto");
 $("#fundo-menu").onclick = () => document.body.classList.remove("menu-aberto");
 $("#bt-atualizar").onclick = (e) => tentar(async () => { await carregar(); await abrir(); avisar("Atualizado"); }, e.currentTarget);
