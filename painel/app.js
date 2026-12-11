@@ -24,7 +24,8 @@ const PADRAO = {
   whatsapp_por_rodada: 3, hora_bomba: 21, desconto_minimo: 30, vendas_minimas: 100, preco_minimo: 10, preco_maximo: 500,
   max_por_nicho: 2, nichos_desligados: [], palavras_proibidas: [], palavras_permitidas: [],
   canais: { telegram: true, whatsapp: true, instagram: true, catalogo: true }, grupos_whatsapp: [], templates: {}, cupons: {},
-  site_grupo: { links: [], pixel: "" }, ia: false, ia_modelo: "opus",
+  site_grupo: { links: [], pixel: "" }, ia: false, ia_modelo: "opus", cupons_regras: [], mix_lojas: {},
+  datas_especiais: true, horarios_auto: false, ia_curadoria: true, assistente: true,
 };
 const TEMPLATE_PADRAO = "{chamada}\n\n*{nome}*\n{frase}\n{selo}\n\n[[❌ De: ~{de}~]]\n✅ Por: *{por}*[[  (-{desconto}%)]]\n🎟️ Cupom: *{cupom}*\n\n🛒 Compre aqui: {link}\n\n_Preço pode mudar a qualquer momento._";
 
@@ -563,11 +564,19 @@ TELAS.ritmo = async (el) => {
       <div><label>Hora da oferta-bomba</label><input id="bomba" type="number" min="7" max="23" value="${c.hora_bomba}"></div></div></div><div class="esp"></div>
   <div class="card"><h2>Intervalo entre ofertas (aleatório, para não parecer robô)</h2>
     <div class="campos"><div><label>Mínimo (segundos)</label><input id="imin" type="number" min="5" value="${c.intervalo_min}"></div><div><label>Máximo (segundos)</label><input id="imax" type="number" min="5" value="${c.intervalo_max}"></div></div></div>
+  <div class="esp"></div><div class="card"><h2>🧠 Inteligência</h2>
+    ${[["datas_especiais", "🎁 Datas especiais", "Natal, Ano Novo, Volta às aulas, Dia das Mães… Ofertas que combinam com a data sobem na fila e ganham selo e chamada no clima."],
+       ["horarios_auto", "⏰ Horários inteligentes", "Mais ofertas nas horas que mais vendem e menos nas fracas (começa a valer com 20 vendas marcadas)."],
+       ["ia_curadoria", "🧐 IA curadora", "A IA tira produto duvidoso ou genérico e limpa os títulos bagunçados (precisa da IA ligada em Templates)."],
+       ["assistente", "🛍️ Assistente no privado", "Quem pergunta no privado do robô (\"tem fone até 100?\") recebe até 3 ofertas com o seu link. Até 6 perguntas por pessoa por dia."]]
+      .map(([k, t, d]) => `<div class="item"><div class="corpo"><div class="t">${t}</div><div class="d">${d}</div></div>${troca("int-" + k, c[k])}</div>`).join("")}
+  </div>
   <div class="esp"></div><div class="card"><h2>Divisão por loja (% de cada rodada)</h2>
     <p class="rot">Ex.: Shopee 50, Mercado Livre 25, Amazon 25. Deixe tudo em branco para não limitar. Se faltar oferta de uma loja, as outras completam a rodada.</p>
     <div class="campos">${LOJAS.map(l => `<div><label>${l}</label><input data-mix="${l}" type="number" min="0" max="100" placeholder="—" value="${(c.mix_lojas || {})[l] ?? ""}"></div>`).join("")}</div></div><div class="esp"></div>
   <button class="bt cheio" id="bt-salvar">Salvar ritmo</button>`;
   $$("#horas .chip").forEach(x => x.onclick = () => x.classList.toggle("on"));
+  ["datas_especiais", "horarios_auto", "ia_curadoria", "assistente"].forEach(k => $("#int-" + k).onchange = (e) => tentar(() => salvarConfig({ [k]: e.target.checked }, "Inteligência")));
   $("#bt-salvar").onclick = (ev) => tentar(() => salvarConfig({
     ativo: $("#ativo").checked, horarios: $$("#horas .chip.on").map(x => +x.dataset.v), ofertas_por_rodada: +$("#qtd").value || 8,
     whatsapp_por_rodada: +$("#wa").value, hora_bomba: +$("#bomba").value || 21, intervalo_min: +$("#imin").value || 30, intervalo_max: +$("#imax").value || 90,
@@ -768,6 +777,11 @@ TELAS.comissoes = async (el) => {
       ${des.marcadas ? `<div class="grade g3 quebra"><div><h3>Por canal</h3>${lista(des.canal).map(linha).join("")}</div>
         <div><h3>Por categoria</h3>${lista(des.categoria).slice(0, 8).map(linha).join("") || '<div class="vazio">—</div>'}</div>
         <div><h3>Melhores horários</h3>${lista(des.hora).slice(0, 6).map(linha).join("") || '<div class="vazio">—</div>'}</div></div>` : ""}
+      ${(() => { const v = des.variante || {}, a = v.a || {}, b = v.b || {}; const po = (x) => (x.comissao || 0) / Math.max(x.ofertas || 0, 1);
+        return (a.ofertas || b.ofertas) ? `<h3 style="margin-top:14px">🧪 Teste A/B das chamadas da IA</h3><div class="grade g2">
+        <div class="item"><div class="corpo"><div class="t">A — divertida</div><div class="d">${a.ofertas || 0} oferta(s) • ${a.vendas || 0} venda(s)</div></div><b>${real(po(a))}/oferta</b></div>
+        <div class="item"><div class="corpo"><div class="t">B — direta</div><div class="d">${b.ofertas || 0} oferta(s) • ${b.vendas || 0} venda(s)</div></div><b>${real(po(b))}/oferta</b></div></div>
+        <p class="rot">Com 8+ vendas em cada, o estilo que vender 30% mais passa a ser usado em 80% das ofertas.</p>` : ""; })()}
       <h3 style="margin-top:14px">🔔 Lista de desejos</h3><p class="rot">${des.desejos?.pessoas ? des.desejos.pessoas + " pessoa(s) pediram aviso no privado do robô." : "Ainda ninguém. Divulgue no grupo: mande <b>quero</b> + o produto no privado do robô."}</p>
       ${pedidos ? `<div class="chips">${pedidos}</div>` : ""}</div><div class="esp"></div>`;
   };
