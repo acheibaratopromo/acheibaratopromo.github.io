@@ -26,7 +26,7 @@ const PADRAO = {
   canais: { telegram: true, whatsapp: true, instagram: true, catalogo: true }, grupos_whatsapp: [], templates: {}, cupons: {},
   site_grupo: { links: [], pixel: "" }, ia: false, ia_modelo: "opus",
 };
-const TEMPLATE_PADRAO = "{chamada}\n\n*{nome}*\n{frase}\n\n[[❌ De: ~{de}~]]\n✅ Por: *{por}*[[  (-{desconto}%)]]\n🎟️ Cupom: *{cupom}*\n\n🛒 Compre aqui: {link}\n\n_Preço pode mudar a qualquer momento._";
+const TEMPLATE_PADRAO = "{chamada}\n\n*{nome}*\n{frase}\n{selo}\n\n[[❌ De: ~{de}~]]\n✅ Por: *{por}*[[  (-{desconto}%)]]\n🎟️ Cupom: *{cupom}*\n\n🛒 Compre aqui: {link}\n\n_Preço pode mudar a qualquer momento._";
 
 // ------------------------------------------------------------------ dados (GitHub)
 const D = { estado: {}, fila: [], config: null, agenda: [], acoes: {}, sha: {}, runs: [] };
@@ -564,7 +564,7 @@ const CHAMADAS = ["🔥 OFERTA RELÂMPAGO", "💥 PREÇO DESPENCOU", "⚡ CORRE 
 function templateDe(loja) { const t = D.config.templates || {}; return t[loja] || t.padrao || TEMPLATE_PADRAO; }
 function renderizar(modelo, p) {
   const v = { chamada: (p.chamada || CHAMADAS[0]) + (p.numero ? "  •  Nº " + p.numero : ""), frase: p.frase || "", nome: p.nome, de: p.preco_original > p.preco ? real(p.preco_original) : "", por: real(p.preco),
-    desconto: p.desconto >= 1 ? String(Math.round(p.desconto)) : "", cupom: p.cupom || "", link: p.link, loja: p.fonte || "", numero: String(p.numero || "") };
+    desconto: p.desconto >= 1 ? String(Math.round(p.desconto)) : "", cupom: p.cupom || "", link: p.link, loja: p.fonte || "", numero: String(p.numero || ""), selo: p.menor_preco ? "📉 Menor preço dos últimos 30 dias" : "" };
   const vazio = (t) => [...t.matchAll(/\{(\w+)\}/g)].some(m => m[1] in v && !v[m[1]]);
   let t = modelo.replace(/\[\[([\s\S]*?)\]\]/g, (_, x) => vazio(x) ? "" : x);
   t = t.split("\n").filter(l => !vazio(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -577,14 +577,14 @@ function formatarWA(t) {
 TELAS.templates = async (el) => {
   const abas = ["padrao", ...LOJAS]; let aba = "padrao";
   const t = { ...(D.config.templates || {}) };
-  const exemplo = { chamada: D.config.ia ? "🍟 FRITURA SEM ÓLEO, PREÇO SEM SUSTO" : "", frase: D.config.ia ? "Pra quem quer batata crocante sem sujar a cozinha toda." : "", nome: "Air Fryer Mondial 4L Family Preta", preco: 199.9, preco_original: 399.9, desconto: 50, cupom: "ACHEI10", link: "https://s.shopee.com.br/abc123", fonte: "Shopee", numero: 128 };
+  const exemplo = { chamada: D.config.ia ? "🍟 FRITURA SEM ÓLEO, PREÇO SEM SUSTO" : "", frase: D.config.ia ? "Pra quem quer batata crocante sem sujar a cozinha toda." : "", nome: "Air Fryer Mondial 4L Family Preta", preco: 199.9, preco_original: 399.9, desconto: 50, cupom: "ACHEI10", link: "https://s.shopee.com.br/abc123", fonte: "Shopee", numero: 128, menor_preco: true };
   el.innerHTML = `<h1>Templates</h1><p class="sub">O texto de cada oferta, por loja. Sem template próprio, a loja usa o Padrão.</p>
   <div class="card" style="margin-bottom:14px"><div class="item"><div class="corpo"><div class="t">🤖 IA nas mensagens</div>
     <div class="d">A IA escreve uma chamada diferente e uma frase de destaque ({frase}) para cada oferta. Sem a chave da IA no servidor, sai o texto de sempre.</div></div>${troca("ia", D.config.ia)}</div>
     <div class="chips" id="ia-modelo" style="margin-top:8px"><span class="chip ${D.config.ia_modelo !== "haiku" ? "on" : ""}" data-v="opus">Opus 5.5 — texto melhor (≈ US$ 0,01 por oferta)</span><span class="chip ${D.config.ia_modelo === "haiku" ? "on" : ""}" data-v="haiku">Haiku 5.5 — bem mais barato (≈ US$ 0,0005 por oferta)</span></div></div>
   <div class="tabs" id="abas">${abas.map(a => `<span class="chip ${a === aba ? "on" : ""}" data-v="${a}">${a === "padrao" ? "Padrão (todas)" : a}</span>`).join("")}</div>
   <div class="grade g2 quebra"><div class="card"><h2>Conteúdo do template</h2>
-    <div class="vars">${["chamada", "frase", "nome", "de", "por", "desconto", "cupom", "link", "loja", "numero"].map(x => `<button data-v="{${x}}">{${x}}</button>`).join("")}<button data-v="[[ ]]">[[ opcional ]]</button></div>
+    <div class="vars">${["chamada", "frase", "selo", "nome", "de", "por", "desconto", "cupom", "link", "loja", "numero"].map(x => `<button data-v="{${x}}">{${x}}</button>`).join("")}<button data-v="[[ ]]">[[ opcional ]]</button></div>
     <textarea id="tpl" style="min-height:300px;font:13.5px/1.5 ui-monospace,Menlo,monospace"></textarea>
     <p class="rot"><code>*negrito*</code> <code>_itálico_</code> <code>~riscado~</code>. Linha com variável vazia some sozinha (ex.: sem cupom, some a linha do cupom). O que estiver entre <code>[[ ]]</code> some se a variável de dentro estiver vazia.</p>
     <div class="linha"><button class="bt" id="bt-salvar">Salvar template</button><button class="bt leve" id="bt-padrao">Restaurar padrão</button><button class="bt leve" id="bt-auto">Usar texto automático</button></div></div>
@@ -680,6 +680,7 @@ function interpretar(linhas, nomeArq) {
     pedido: col(/id do pedido|order id|numero do pedido|pedido/, /status|data|valor|horario/),
     status: col(/status|situacao/),
     venda: [col(/valor (do pedido|da compra|total)|preco|price|revenue|receita|gmv/, /comiss/)].find(i => i >= 0) ?? -1,
+    sub: [col(/sub_?id ?1|sub_id1|subid1/), col(/sub_?id|subid|sub id/)].find(i => i >= 0) ?? -1,
   };
   if (c.comissao < 0) throw new Error("Não achei a coluna de comissão nesse arquivo.");
   const loja = lojaDoRelatorio(nomeArq, linhas[iCab]);
@@ -687,12 +688,25 @@ function interpretar(linhas, nomeArq) {
     const st = semAcento(l[c.status] || "");
     const status = /cancel|invalid|recus|devol|return|reembols|nao pago|unpaid/.test(st) ? "cancelada" : /conclu|complet|pago|paid|aprova|confirm|shipped|enviad|entreg|valid/.test(st) || !st ? "confirmada" : "pendente";
     return { loja, pedido: String(l[c.pedido] || "").trim(), data: dataISO(l[c.data]), produto: String(l[c.produto] || "").trim().slice(0, 140),
-      venda: valorNum(l[c.venda]), comissao: valorNum(l[c.comissao]), status, n };
+      venda: valorNum(l[c.venda]), comissao: valorNum(l[c.comissao]), status, n, sub: c.sub >= 0 ? String(l[c.sub] || "").trim().slice(0, 40) : "" };
   }).filter(x => x.comissao !== 0 || x.produto);
   return { loja, itens };
 }
 TELAS.comissoes = async (el) => {
   let dados = (await lerArq("central/comissoes.json", null)) || { itens: [], importados: [] };
+  const des = (await lerArq("central/desempenho.json", null)) || {};
+  const desempenhoHTML = () => {
+    const lista = (o, ordem) => Object.entries(o || {}).sort(ordem || ((a, b) => b[1].comissao - a[1].comissao));
+    const linha = ([k, v]) => `<div class="item"><div class="corpo"><div class="t">${esc(k)}</div><div class="d">${v.vendas} venda(s)${v.ofertas ? " • " + v.ofertas + " oferta(s)" : ""}</div></div><b>${real(v.comissao)}</b></div>`;
+    const marc = `<p class="rot">${des.marcadas ? `${des.marcadas} de ${des.vendas} venda(s) com a marcação do robô.` : "Os links da Shopee agora saem marcados por canal e oferta. Importe o <b>Relatório de conversões</b> da Shopee (com a coluna Sub_id) e aqui aparece o que mais vende."} O robô usa isso para dar mais peso às categorias que vendem.</p>`;
+    const pedidos = (des.desejos?.top || []).map(([t, n]) => `<span class="chip">${esc(t)} <b>${n}</b></span>`).join("");
+    return `<div class="card"><h2>📈 O que mais vende</h2>${marc}
+      ${des.marcadas ? `<div class="grade g3 quebra"><div><h3>Por canal</h3>${lista(des.canal).map(linha).join("")}</div>
+        <div><h3>Por categoria</h3>${lista(des.categoria).slice(0, 8).map(linha).join("") || '<div class="vazio">—</div>'}</div>
+        <div><h3>Melhores horários</h3>${lista(des.hora).slice(0, 6).map(linha).join("") || '<div class="vazio">—</div>'}</div></div>` : ""}
+      <h3 style="margin-top:14px">🔔 Lista de desejos</h3><p class="rot">${des.desejos?.pessoas ? des.desejos.pessoas + " pessoa(s) pediram aviso no privado do robô." : "Ainda ninguém. Divulgue no grupo: mande <b>quero</b> + o produto no privado do robô."}</p>
+      ${pedidos ? `<div class="chips">${pedidos}</div>` : ""}</div><div class="esp"></div>`;
+  };
   const desenhar = () => {
     const itens = dados.itens.filter(x => x.status !== "cancelada");
     const mes = (d) => (d || "").slice(0, 7), agora = hojeISO().slice(0, 7);
@@ -715,6 +729,7 @@ TELAS.comissoes = async (el) => {
         <div class="card"><h2>Comissão por mês</h2><div class="barras">${meses.map(m => `<div><b>${Math.round(porMes[m])}</b><i style="height:${Math.round(porMes[m] / max * 100)}%"></i><small>${nomeMes(m)}</small></div>`).join("")}</div></div>
         <div class="card"><h2>Por loja (este mês)</h2>${Object.entries(porLoja).sort((a, b) => b[1] - a[1]).map(([l, v]) => `<div class="item"><div class="corpo">${lojaTag(l)}</div><b>${real(v)}</b></div>`).join("") || '<div class="vazio">Nada neste mês ainda.</div>'}</div>
       </div><div class="esp"></div>
+      ${desempenhoHTML()}
       <div class="card"><h2>Produtos que mais renderam</h2>${top.map(([p, x]) => `<div class="item"><div class="corpo"><div class="t">${esc(p)}</div><div class="d">${lojaTag(x.loja)} • ${x.n} venda(s)</div></div><b>${real(x.v)}</b></div>`).join("")}</div>`
       : '<div class="card vazio">Importe um relatório para ver suas comissões.</div>';
     $("#importados").innerHTML = dados.importados.slice(0, 8).map(i => `<div class="item"><div class="corpo"><div class="t">${esc(i.arquivo)}</div><div class="d">${lojaTag(i.loja)} • ${i.linhas} linha(s) • ${dataBR(i.quando)}</div></div></div>`).join("") || '<div class="vazio">Nenhum relatório importado.</div>';
