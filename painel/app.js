@@ -190,7 +190,43 @@ document.body.classList.toggle("recolhido", guardado("recolhido", false));
 $("#bt-recolher").onclick = () => { const v = !document.body.classList.contains("recolhido"); document.body.classList.toggle("recolhido", v); guardar("recolhido", v); };
 $("#bt-menu").onclick = () => document.body.classList.add("menu-aberto");
 $("#fundo-menu").onclick = () => document.body.classList.remove("menu-aberto");
-$("#bt-atualizar").onclick = (e) => tentar(async () => { await carregar(); await abrir(); avisar("Atualizado"); }, e.currentTarget);
+// Atualizar: busca os dados de novo e, se houver versão nova do painel, recarrega a página.
+let atualizando = false;
+async function atualizarTudo() {
+  if (atualizando) return;
+  atualizando = true; $("#bt-atualizar").classList.add("girando");
+  try {
+    const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (reg) { await reg.update().catch(() => {}); if (reg.waiting || reg.installing) { location.reload(); return; } }
+    await carregar(); await abrir(); avisar("✅ Atualizado");
+  } catch (e) { avisar("❌ " + e.message, true); }
+  finally { atualizando = false; $("#bt-atualizar").classList.remove("girando"); }
+}
+$("#bt-atualizar").onclick = atualizarTudo;
+// Celular: puxar a tela para baixo (no topo da página) atualiza.
+(() => {
+  const ind = $("#puxar"), LIMITE = 80;
+  let y0 = null, dist = 0;
+  const pos = (d) => { ind.style.transition = "none"; ind.style.opacity = Math.min(d / LIMITE, 1); ind.style.transform = `translateY(${Math.min(d, LIMITE) - 60}px) rotate(${d * 3}deg)`; ind.classList.toggle("pronto", d >= LIMITE); };
+  const sumir = () => { ind.style.transition = "transform .25s, opacity .25s"; ind.style.opacity = 0; ind.style.transform = "translateY(-60px)"; ind.classList.remove("pronto", "girando"); };
+  window.addEventListener("touchstart", (e) => {
+    y0 = (window.scrollY <= 0 && !document.body.classList.contains("menu-aberto") && e.touches.length === 1) ? e.touches[0].clientY : null; dist = 0;
+  }, { passive: true });
+  window.addEventListener("touchmove", (e) => {
+    if (y0 === null) return;
+    dist = (e.touches[0].clientY - y0) * 0.55;
+    if (dist <= 0 || window.scrollY > 0) { dist = 0; return pos(0); }
+    pos(dist);
+  }, { passive: true });
+  window.addEventListener("touchend", async () => {
+    if (y0 === null) return;
+    y0 = null;
+    if (dist < LIMITE) return sumir();
+    ind.style.transition = "transform .2s"; ind.style.transform = `translateY(${LIMITE - 60}px)`; ind.classList.add("girando");
+    if (navigator.vibrate) navigator.vibrate(10);
+    await atualizarTudo(); sumir();
+  });
+})();
 $("#busca").addEventListener("keydown", (e) => { if (e.key === "Enter") irEnviar(e.target.value); });
 $("#busca").addEventListener("paste", (e) => setTimeout(() => irEnviar(e.target.value), 50));
 function irEnviar(texto) {
