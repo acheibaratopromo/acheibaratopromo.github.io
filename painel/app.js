@@ -527,11 +527,15 @@ TELAS.ritmo = async (el) => {
       <div><label>Hora da oferta-bomba</label><input id="bomba" type="number" min="7" max="23" value="${c.hora_bomba}"></div></div></div><div class="esp"></div>
   <div class="card"><h2>Intervalo entre ofertas (aleatório, para não parecer robô)</h2>
     <div class="campos"><div><label>Mínimo (segundos)</label><input id="imin" type="number" min="5" value="${c.intervalo_min}"></div><div><label>Máximo (segundos)</label><input id="imax" type="number" min="5" value="${c.intervalo_max}"></div></div></div>
+  <div class="esp"></div><div class="card"><h2>Divisão por loja (% de cada rodada)</h2>
+    <p class="rot">Ex.: Shopee 50, Mercado Livre 25, Amazon 25. Deixe tudo em branco para não limitar. Se faltar oferta de uma loja, as outras completam a rodada.</p>
+    <div class="campos">${LOJAS.map(l => `<div><label>${l}</label><input data-mix="${l}" type="number" min="0" max="100" placeholder="—" value="${(c.mix_lojas || {})[l] ?? ""}"></div>`).join("")}</div></div><div class="esp"></div>
   <button class="bt cheio" id="bt-salvar">Salvar ritmo</button>`;
   $$("#horas .chip").forEach(x => x.onclick = () => x.classList.toggle("on"));
   $("#bt-salvar").onclick = (ev) => tentar(() => salvarConfig({
     ativo: $("#ativo").checked, horarios: $$("#horas .chip.on").map(x => +x.dataset.v), ofertas_por_rodada: +$("#qtd").value || 8,
     whatsapp_por_rodada: +$("#wa").value, hora_bomba: +$("#bomba").value || 21, intervalo_min: +$("#imin").value || 30, intervalo_max: +$("#imax").value || 90,
+    mix_lojas: Object.fromEntries($$("[data-mix]").filter(i => i.value.trim() !== "").map(i => [i.dataset.mix, Math.max(0, Math.min(100, +i.value))])),
   }, "Ritmo"), ev.currentTarget);
 };
 
@@ -611,11 +615,35 @@ TELAS.cupons = async (el) => {
   const c = { ...guardado("cupons", {}), ...Object.fromEntries(Object.entries(CHAVE_LOJA).map(([k, v]) => [k, (D.config.cupons || {})[v]]).filter(x => x[1])) };
   el.innerHTML = `<h1>Meus cupons</h1><p class="sub">O cupom de cada loja entra sozinho quando você envia uma oferta daquela loja.</p>
   <div class="card"><div class="campos">${Object.entries(CHAVE_LOJA).map(([k, v]) => `<div><label>${v}</label><input data-k="${k}" value="${esc(c[k] || "")}" autocapitalize="characters"></div>`).join("")}</div>
-  <button class="bt cheio" id="bt-salvar">Salvar cupons</button></div>`;
+  <button class="bt cheio" id="bt-salvar">Salvar cupons</button></div><div class="esp"></div>
+  <div class="card"><h2>Cupons automáticos (com regras)</h2><p class="rot">Entram sozinhos nas ofertas automáticas que se encaixam. Vale o primeiro da lista que servir.</p>
+    <div id="regras"></div>
+    <div class="campos"><div><label>Código ou frase</label><input id="r-cod" autocapitalize="characters" placeholder="ACHEI10"></div>
+      <div><label>Loja</label><select id="r-loja"><option value="">Todas</option>${LOJAS.map(l => `<option>${l}</option>`).join("")}</select></div>
+      <div><label>Compra mínima (R$)</label><input id="r-min" type="number" min="0" placeholder="0"></div>
+      <div><label>Válido até</label><input id="r-val" type="date"></div>
+      <div><label>Só produtos com (opcional)</label><input id="r-pal" placeholder="air fryer, fone"></div>
+      <div><label><input id="r-of" type="checkbox"> Só loja oficial</label></div></div>
+    <button class="bt leve" id="bt-regra">＋ Adicionar cupom</button></div>`;
   $("#bt-salvar").onclick = (ev) => tentar(async () => {
     const loc = {}, cfg = {};
     $$("[data-k]").forEach(i => { const v = i.value.trim(); if (v) { loc[i.dataset.k] = v; cfg[CHAVE_LOJA[i.dataset.k]] = v; } });
     guardar("cupons", loc); await salvarConfig({ cupons: cfg }, "Cupons");
+  }, ev.currentTarget);
+  let regras = [...(D.config.cupons_regras || [])];
+  const desenhar = () => {
+    const hoje = hojeISO();
+    $("#regras").innerHTML = regras.map((r, i) => `<div class="item" style="${r.validade && r.validade < hoje ? "opacity:.45" : ""}"><div class="corpo"><div class="t">🎟️ ${esc(r.codigo)}</div>
+      <div class="d">${esc(r.loja || "Todas as lojas")}${+r.minimo ? " • a partir de " + real(+r.minimo) : ""}${r.validade ? " • até " + r.validade.split("-").reverse().join("/") + (r.validade < hoje ? " (vencido)" : "") : ""}${r.palavras ? " • " + esc(r.palavras) : ""}${r.oficial ? " • loja oficial" : ""}</div></div>
+      <button class="bt leve" data-del="${i}">Remover</button></div>`).join("") || '<div class="vazio">Nenhum cupom automático.</div>';
+    $$("[data-del]").forEach(b => b.onclick = (ev) => tentar(async () => { regras.splice(+b.dataset.del, 1); await salvarConfig({ cupons_regras: regras }, "Cupons"); desenhar(); }, ev.currentTarget));
+  };
+  desenhar();
+  $("#bt-regra").onclick = (ev) => tentar(async () => {
+    const codigo = $("#r-cod").value.trim(); if (!codigo) throw new Error("Escreva o código do cupom.");
+    regras.push({ codigo: / /.test(codigo) ? codigo : codigo.toUpperCase(), loja: $("#r-loja").value, minimo: +$("#r-min").value || 0, validade: $("#r-val").value, palavras: $("#r-pal").value.trim(), oficial: $("#r-of").checked });
+    await salvarConfig({ cupons_regras: regras }, "Cupons");
+    ["#r-cod", "#r-min", "#r-val", "#r-pal"].forEach(x => $(x).value = ""); $("#r-of").checked = false; desenhar();
   }, ev.currentTarget);
 };
 
