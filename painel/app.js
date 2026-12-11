@@ -24,9 +24,9 @@ const PADRAO = {
   whatsapp_por_rodada: 3, hora_bomba: 21, desconto_minimo: 30, vendas_minimas: 100, preco_minimo: 10, preco_maximo: 500,
   max_por_nicho: 2, nichos_desligados: [], palavras_proibidas: [], palavras_permitidas: [],
   canais: { telegram: true, whatsapp: true, instagram: true, catalogo: true }, grupos_whatsapp: [], templates: {}, cupons: {},
-  site_grupo: { links: [], pixel: "" },
+  site_grupo: { links: [], pixel: "" }, ia: false, ia_modelo: "opus",
 };
-const TEMPLATE_PADRAO = "{chamada}\n\n*{nome}*\n\n[[❌ De: ~{de}~]]\n✅ Por: *{por}*[[  (-{desconto}%)]]\n🎟️ Cupom: *{cupom}*\n\n🛒 Compre aqui: {link}\n\n_Preço pode mudar a qualquer momento._";
+const TEMPLATE_PADRAO = "{chamada}\n\n*{nome}*\n{frase}\n\n[[❌ De: ~{de}~]]\n✅ Por: *{por}*[[  (-{desconto}%)]]\n🎟️ Cupom: *{cupom}*\n\n🛒 Compre aqui: {link}\n\n_Preço pode mudar a qualquer momento._";
 
 // ------------------------------------------------------------------ dados (GitHub)
 const D = { estado: {}, fila: [], config: null, agenda: [], acoes: {}, sha: {}, runs: [] };
@@ -91,8 +91,22 @@ async function salvarConfig(parcial, msg = "Configurações") {
   await gravarArq("central/config.json", D.config, msg);
   avisar("✅ Salvo! Vale a partir da próxima rodada.");
 }
+const NOME_MODO = { auto: "Automática", ofertas: "Rodada pedida", link: "Oferta enviada por você", top10: "Top 10 da semana", ligar: "Robô ligado", pausar: "Robô pausado", relatorio: "Relatório" };
 async function carregarRodadas() {
   try {
+    if (D.config.servidor) {   // rodadas feitas no servidor 24h (central/rodadas.json)
+      const lista = (await lerArq("central/rodadas.json", [])) || [];
+      D.runs = lista.filter(x => x.modo !== "auto-nada").map(x => ({ event: "servidor", nome: NOME_MODO[x.modo] || x.modo, status: "completed",
+        conclusion: x.ok ? "success" : "failure", created_at: x.inicio, run_started_at: x.inicio, updated_at: x.fim, publicadas: x.publicadas, erro: x.erro }));
+      const s = $("#status-robo"), ult = D.runs[0], ultQualquer = lista[0];
+      const parado = ultQualquer && (Date.now() - new Date(ultQualquer.fim)) > 3 * 3600e3 && new Date().getHours() >= 8;
+      if (!D.config.ativo) { s.className = "pilula erro"; s.textContent = "⏸ Robô pausado"; }
+      else if (parado) { s.className = "pilula erro"; s.textContent = "⚠️ Servidor sem rodar há 3 h"; }
+      else if (ult && ult.conclusion === "failure") { s.className = "pilula erro"; s.textContent = "⚠️ Última rodada falhou"; }
+      else { s.className = "pilula ok"; s.textContent = "● Servidor ligado"; }
+      if (rotaAtual() === "dashboard") desenharRodadas();
+      return;
+    }
     const r = await gh("/actions/workflows/robo.yml/runs?per_page=30");
     D.runs = (r && r.workflow_runs) || [];
     const ult = D.runs.find(x => x.conclusion !== "skipped" && !(x.event === "schedule" && x.conclusion === "success" && x.run_started_at && (new Date(x.updated_at) - new Date(x.run_started_at)) < 45000));
@@ -133,7 +147,7 @@ const precoTxt = (n) => n ? n.toFixed(2).replace(".", ",") : "";
 const ROTAS = [
   ["", "Principal"],
   ["dashboard", "📊", "Dashboard"], ["enviar", "🚀", "Enviar oferta"], ["fila", "🗂️", "Fila de ofertas"],
-  ["agenda", "⏰", "Agendamentos"], ["envios", "📬", "Envios"],
+  ["agenda", "⏰", "Agendamentos"], ["envios", "📬", "Envios"], ["comissoes", "💰", "Comissões"],
   ["", "Grupos"],
   ["grupos", "👥", "Grupos e canais"], ["membros", "📈", "Monitor de membros"], ["site", "🌐", "Site do grupo"],
   ["", "Automação"],
@@ -219,7 +233,8 @@ function desenharRodadas() {
   el.innerHTML = uteis.slice(0, 7).map(x => {
     const st = x.status !== "completed" ? ['vai', 'Rodando'] : x.conclusion === "success" ? ['ok', 'OK'] : x.conclusion === "cancelled" ? ['', 'Cancelada'] : ['erro', 'Falhou'];
     const min = Math.max(1, Math.round((new Date(x.updated_at) - new Date(x.run_started_at || x.created_at)) / 60000));
-    return `<div class="item"><div class="corpo"><div class="t">${NOME_RODADA[x.event] || x.event}</div><div class="d">${dataBR(x.created_at)} • ${min} min</div></div><span class="pilula ${st[0]}">${st[1]}</span></div>`;
+    const extra = x.publicadas ? ` • ${x.publicadas} oferta(s)` : "";
+    return `<div class="item"><div class="corpo"><div class="t">${x.nome || NOME_RODADA[x.event] || x.event}</div><div class="d" title="${esc(x.erro || "")}">${dataBR(x.created_at)} • ${min} min${extra}</div></div><span class="pilula ${st[0]}">${st[1]}</span></div>`;
   }).join("") || '<div class="vazio">Nenhuma rodada ainda.</div>';
 }
 const itemEnvio = (p) => `<div class="item"><img class="foto" loading="lazy" src="${esc(p.imagem && p.imagem.startsWith("http") ? p.imagem : SITE + "/fotos/" + p.numero + ".jpg")}" onerror="this.src='icone-192.png'">
@@ -532,7 +547,7 @@ TELAS.filtros = async (el) => {
 const CHAMADAS = ["🔥 OFERTA RELÂMPAGO", "💥 PREÇO DESPENCOU", "⚡ CORRE QUE ACABA", "🚨 ACHADINHO DO DIA", "🤑 DESCONTO ABSURDO"];
 function templateDe(loja) { const t = D.config.templates || {}; return t[loja] || t.padrao || TEMPLATE_PADRAO; }
 function renderizar(modelo, p) {
-  const v = { chamada: CHAMADAS[0] + (p.numero ? "  •  Nº " + p.numero : ""), nome: p.nome, de: p.preco_original > p.preco ? real(p.preco_original) : "", por: real(p.preco),
+  const v = { chamada: (p.chamada || CHAMADAS[0]) + (p.numero ? "  •  Nº " + p.numero : ""), frase: p.frase || "", nome: p.nome, de: p.preco_original > p.preco ? real(p.preco_original) : "", por: real(p.preco),
     desconto: p.desconto >= 1 ? String(Math.round(p.desconto)) : "", cupom: p.cupom || "", link: p.link, loja: p.fonte || "", numero: String(p.numero || "") };
   const vazio = (t) => [...t.matchAll(/\{(\w+)\}/g)].some(m => m[1] in v && !v[m[1]]);
   let t = modelo.replace(/\[\[([\s\S]*?)\]\]/g, (_, x) => vazio(x) ? "" : x);
@@ -546,11 +561,14 @@ function formatarWA(t) {
 TELAS.templates = async (el) => {
   const abas = ["padrao", ...LOJAS]; let aba = "padrao";
   const t = { ...(D.config.templates || {}) };
-  const exemplo = { nome: "Air Fryer Mondial 4L Family Preta", preco: 199.9, preco_original: 399.9, desconto: 50, cupom: "ACHEI10", link: "https://s.shopee.com.br/abc123", fonte: "Shopee", numero: 128 };
+  const exemplo = { chamada: D.config.ia ? "🍟 FRITURA SEM ÓLEO, PREÇO SEM SUSTO" : "", frase: D.config.ia ? "Pra quem quer batata crocante sem sujar a cozinha toda." : "", nome: "Air Fryer Mondial 4L Family Preta", preco: 199.9, preco_original: 399.9, desconto: 50, cupom: "ACHEI10", link: "https://s.shopee.com.br/abc123", fonte: "Shopee", numero: 128 };
   el.innerHTML = `<h1>Templates</h1><p class="sub">O texto de cada oferta, por loja. Sem template próprio, a loja usa o Padrão.</p>
+  <div class="card" style="margin-bottom:14px"><div class="item"><div class="corpo"><div class="t">🤖 IA nas mensagens</div>
+    <div class="d">A IA escreve uma chamada diferente e uma frase de destaque ({frase}) para cada oferta. Sem a chave da IA no servidor, sai o texto de sempre.</div></div>${troca("ia", D.config.ia)}</div>
+    <div class="chips" id="ia-modelo" style="margin-top:8px"><span class="chip ${D.config.ia_modelo !== "haiku" ? "on" : ""}" data-v="opus">Opus 5.5 — texto melhor (≈ US$ 0,01 por oferta)</span><span class="chip ${D.config.ia_modelo === "haiku" ? "on" : ""}" data-v="haiku">Haiku 5.5 — bem mais barato (≈ US$ 0,0005 por oferta)</span></div></div>
   <div class="tabs" id="abas">${abas.map(a => `<span class="chip ${a === aba ? "on" : ""}" data-v="${a}">${a === "padrao" ? "Padrão (todas)" : a}</span>`).join("")}</div>
   <div class="grade g2 quebra"><div class="card"><h2>Conteúdo do template</h2>
-    <div class="vars">${["chamada", "nome", "de", "por", "desconto", "cupom", "link", "loja", "numero"].map(x => `<button data-v="{${x}}">{${x}}</button>`).join("")}<button data-v="[[ ]]">[[ opcional ]]</button></div>
+    <div class="vars">${["chamada", "frase", "nome", "de", "por", "desconto", "cupom", "link", "loja", "numero"].map(x => `<button data-v="{${x}}">{${x}}</button>`).join("")}<button data-v="[[ ]]">[[ opcional ]]</button></div>
     <textarea id="tpl" style="min-height:300px;font:13.5px/1.5 ui-monospace,Menlo,monospace"></textarea>
     <p class="rot"><code>*negrito*</code> <code>_itálico_</code> <code>~riscado~</code>. Linha com variável vazia some sozinha (ex.: sem cupom, some a linha do cupom). O que estiver entre <code>[[ ]]</code> some se a variável de dentro estiver vazia.</p>
     <div class="linha"><button class="bt" id="bt-salvar">Salvar template</button><button class="bt leve" id="bt-padrao">Restaurar padrão</button><button class="bt leve" id="bt-auto">Usar texto automático</button></div></div>
@@ -564,6 +582,8 @@ TELAS.templates = async (el) => {
   $$("#ex .chip").forEach(c => c.onclick = () => { modo = c.dataset.v; $$("#ex .chip").forEach(x => x.classList.toggle("on", x === c)); previa(); });
   $$(".vars button").forEach(b => b.onclick = () => { const ta = $("#tpl"), i = ta.selectionStart; ta.value = ta.value.slice(0, i) + b.dataset.v + ta.value.slice(ta.selectionEnd); ta.focus(); ta.selectionStart = ta.selectionEnd = i + b.dataset.v.length; previa(); });
   $("#tpl").oninput = previa;
+  $("#ia").onchange = (e) => tentar(async () => { await salvarConfig({ ia: e.target.checked }, e.target.checked ? "IA ligada" : "IA desligada"); abrir(); });
+  $$("#ia-modelo .chip").forEach(c => c.onclick = () => tentar(async () => { $$("#ia-modelo .chip").forEach(x => x.classList.toggle("on", x === c)); await salvarConfig({ ia_modelo: c.dataset.v }, "Modelo da IA"); }));
   $("#bt-salvar").onclick = (ev) => tentar(() => { t[aba] = $("#tpl").value; return salvarConfig({ templates: t }, "Template " + aba); }, ev.currentTarget);
   $("#bt-padrao").onclick = () => { $("#tpl").value = TEMPLATE_PADRAO; previa(); };
   $("#bt-auto").onclick = (ev) => tentar(async () => { delete t[aba]; D.config.templates = t; await gravarArq("central/config.json", D.config, "Template automático"); avisar("✅ Esta loja volta ao texto automático do robô"); carregarAba(); }, ev.currentTarget);
@@ -581,6 +601,131 @@ TELAS.cupons = async (el) => {
     $$("[data-k]").forEach(i => { const v = i.value.trim(); if (v) { loc[i.dataset.k] = v; cfg[CHAVE_LOJA[i.dataset.k]] = v; } });
     guardar("cupons", loc); await salvarConfig({ cupons: cfg }, "Cupons");
   }, ev.currentTarget);
+};
+
+// ------------------------------------------------------------------ COMISSÕES
+// Importa os relatórios de afiliado (CSV ou Excel) de cada loja e soma as comissões.
+// Fica salvo em central/comissoes.json (só pedidos, sem dados de clientes).
+function lerCSV(txt) {
+  txt = txt.replace(/^﻿/, "");
+  const l1 = txt.split("\n").find(l => l.trim()) || "";
+  const sep = [";", ",", "\t"].sort((a, b) => l1.split(b).length - l1.split(a).length)[0];
+  const linhas = []; let campo = "", linha = [], aspas = false;
+  for (let i = 0; i < txt.length; i++) {
+    const c = txt[i];
+    if (aspas) { if (c === '"') { if (txt[i + 1] === '"') { campo += '"'; i++; } else aspas = false; } else campo += c; }
+    else if (c === '"') aspas = true;
+    else if (c === sep) { linha.push(campo); campo = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && txt[i + 1] === "\n") i++; linha.push(campo); linhas.push(linha); linha = []; campo = ""; }
+    else campo += c;
+  }
+  if (campo || linha.length) { linha.push(campo); linhas.push(linha); }
+  return linhas.filter(l => l.some(x => x.trim()));
+}
+async function lerPlanilha(arq) {
+  if (/\.(xlsx|xls)$/i.test(arq.name)) {
+    if (!window.XLSX) await new Promise((ok, erro) => { const s = document.createElement("script"); s.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"; s.onload = ok; s.onerror = () => erro(new Error("Não consegui abrir Excel. Salve o relatório como CSV.")); document.head.appendChild(s); });
+    const wb = XLSX.read(await arq.arrayBuffer());
+    return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "" }).filter(l => l.some(x => String(x).trim()));
+  }
+  return lerCSV(await arq.text());
+}
+const semAcento = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const valorNum = (v) => {
+  let t = String(v ?? "").replace(/[^\d,.\-]/g, "");
+  if (!t) return 0;
+  if (t.includes(",") && (!t.includes(".") || t.lastIndexOf(",") > t.lastIndexOf("."))) t = t.replace(/\./g, "").replace(",", ".");
+  else t = t.replace(/,/g, "");
+  return parseFloat(t) || 0;
+};
+function dataISO(v) {
+  const s = String(v || "").trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return `${m[1]}-${m[2]}-${m[3]}`;
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/))) { const a = m[3].length === 2 ? "20" + m[3] : m[3]; return `${a}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+  const d = new Date(s); return isNaN(d) ? "" : d.toISOString().slice(0, 10);
+}
+function lojaDoRelatorio(nome, cab) {
+  const t = semAcento(nome + " " + cab.join(" "));
+  if (/shopee|sub_id|id do item/.test(t)) return "Shopee";
+  if (/amazon|asin|tracking id|taxas de publicidade|ad fees/.test(t)) return "Amazon";
+  if (/aliexpress|ali express/.test(t)) return "AliExpress";
+  if (/mercado ?livre|meli|mlb/.test(t)) return "Mercado Livre";
+  return "";
+}
+function interpretar(linhas, nomeArq) {
+  // acha a linha de cabeçalho (a primeira com cara de títulos)
+  const iCab = Math.max(0, linhas.slice(0, 15).findIndex(l => l.filter(x => /[a-zA-Z]/.test(x)).length >= 3 && l.some(x => /comiss|commission|ad fee|taxa|ganho|earning/i.test(x))));
+  const cab = linhas[iCab].map(semAcento);
+  const col = (re, evitar) => { const i = cab.findIndex(c => re.test(c) && !(evitar && evitar.test(c))); return i; };
+  const c = {
+    comissao: [col(/comissao liquida|liquida do afiliado|net commission/), col(/comissao total|total commission/), col(/taxas de publicidade|ad fees|ganho|earning/), col(/comiss|commission/, /taxa de comiss|rate|%/)].find(i => i >= 0) ?? -1,
+    data: [col(/horario do pedido|data do pedido|order (date|time)|data da compra/), col(/data|date|horario/)].find(i => i >= 0) ?? -1,
+    produto: [col(/nome do item|nome do produto|item name|product name/), col(/produto|item|nome|name|titulo|title/, /loja|shop|seller|vendedor|categoria|category|id/)].find(i => i >= 0) ?? -1,
+    pedido: col(/id do pedido|order id|numero do pedido|pedido/, /status|data|valor|horario/),
+    status: col(/status|situacao/),
+    venda: [col(/valor (do pedido|da compra|total)|preco|price|revenue|receita|gmv/, /comiss/)].find(i => i >= 0) ?? -1,
+  };
+  if (c.comissao < 0) throw new Error("Não achei a coluna de comissão nesse arquivo.");
+  const loja = lojaDoRelatorio(nomeArq, linhas[iCab]);
+  const itens = linhas.slice(iCab + 1).map((l, n) => {
+    const st = semAcento(l[c.status] || "");
+    const status = /cancel|invalid|recus|devol|return|reembols|nao pago|unpaid/.test(st) ? "cancelada" : /conclu|complet|pago|paid|aprova|confirm|shipped|enviad|entreg|valid/.test(st) || !st ? "confirmada" : "pendente";
+    return { loja, pedido: String(l[c.pedido] || "").trim(), data: dataISO(l[c.data]), produto: String(l[c.produto] || "").trim().slice(0, 140),
+      venda: valorNum(l[c.venda]), comissao: valorNum(l[c.comissao]), status, n };
+  }).filter(x => x.comissao !== 0 || x.produto);
+  return { loja, itens };
+}
+TELAS.comissoes = async (el) => {
+  let dados = (await lerArq("central/comissoes.json", null)) || { itens: [], importados: [] };
+  const desenhar = () => {
+    const itens = dados.itens.filter(x => x.status !== "cancelada");
+    const mes = (d) => (d || "").slice(0, 7), agora = hojeISO().slice(0, 7);
+    const ant = new Date(); ant.setMonth(ant.getMonth() - 1); const mesAnt = ant.toISOString().slice(0, 7);
+    const soma = (l) => l.reduce((a, x) => a + x.comissao, 0);
+    const porMes = {}; itens.forEach(x => { const m = mes(x.data); if (m) porMes[m] = (porMes[m] || 0) + x.comissao; });
+    const meses = Object.keys(porMes).sort().slice(-12), max = Math.max(1, ...meses.map(m => porMes[m]));
+    const porLoja = {}; itens.filter(x => mes(x.data) === agora).forEach(x => porLoja[x.loja || "Outra"] = (porLoja[x.loja || "Outra"] || 0) + x.comissao);
+    const porProd = {}; itens.forEach(x => { const k = x.produto || "(sem nome)"; porProd[k] = porProd[k] || { n: 0, v: 0, loja: x.loja }; porProd[k].n++; porProd[k].v += x.comissao; });
+    const top = Object.entries(porProd).sort((a, b) => b[1].v - a[1].v).slice(0, 10);
+    const nomeMes = (m) => new Date(m + "-15").toLocaleString("pt-BR", { month: "short" }).replace(".", "");
+    $("#res").innerHTML = itens.length ? `
+      <div class="grade g4">
+        <div class="card"><div class="rot">Comissão este mês</div><div class="num">${real(soma(itens.filter(x => mes(x.data) === agora)))}</div></div>
+        <div class="card"><div class="rot">Mês passado</div><div class="num">${real(soma(itens.filter(x => mes(x.data) === mesAnt)))}</div></div>
+        <div class="card"><div class="rot">A confirmar</div><div class="num">${real(soma(itens.filter(x => x.status === "pendente")))}</div></div>
+        <div class="card"><div class="rot">Vendas este mês</div><div class="num">${itens.filter(x => mes(x.data) === agora).length}</div></div>
+      </div><div class="esp"></div>
+      <div class="grade g2 quebra">
+        <div class="card"><h2>Comissão por mês</h2><div class="barras">${meses.map(m => `<div><b>${Math.round(porMes[m])}</b><i style="height:${Math.round(porMes[m] / max * 100)}%"></i><small>${nomeMes(m)}</small></div>`).join("")}</div></div>
+        <div class="card"><h2>Por loja (este mês)</h2>${Object.entries(porLoja).sort((a, b) => b[1] - a[1]).map(([l, v]) => `<div class="item"><div class="corpo">${lojaTag(l)}</div><b>${real(v)}</b></div>`).join("") || '<div class="vazio">Nada neste mês ainda.</div>'}</div>
+      </div><div class="esp"></div>
+      <div class="card"><h2>Produtos que mais renderam</h2>${top.map(([p, x]) => `<div class="item"><div class="corpo"><div class="t">${esc(p)}</div><div class="d">${lojaTag(x.loja)} • ${x.n} venda(s)</div></div><b>${real(x.v)}</b></div>`).join("")}</div>`
+      : '<div class="card vazio">Importe um relatório para ver suas comissões.</div>';
+    $("#importados").innerHTML = dados.importados.slice(0, 8).map(i => `<div class="item"><div class="corpo"><div class="t">${esc(i.arquivo)}</div><div class="d">${lojaTag(i.loja)} • ${i.linhas} linha(s) • ${dataBR(i.quando)}</div></div></div>`).join("") || '<div class="vazio">Nenhum relatório importado.</div>';
+  };
+  el.innerHTML = `<h1>Comissões</h1><p class="sub">Baixe o relatório de comissões no site de afiliados de cada loja e importe aqui. Pode importar o mesmo período de novo: o painel não duplica.</p>
+  <div class="grade g2 quebra"><div class="card"><h2>Importar relatório</h2>
+    <label>Loja</label><div class="chips" id="loja"><span class="chip on" data-v="">Detectar sozinho</span>${LOJAS.map(l => `<span class="chip" data-v="${l}">${l}</span>`).join("")}</div>
+    <input type="file" id="arq" accept=".csv,.txt,.xlsx,.xls" class="esconde"><button class="bt cheio" id="bt-arq">📄 Escolher arquivo (CSV ou Excel)</button>
+    <p class="rot"><b>Shopee:</b> Afiliados → Relatório de conversões → Exportar. <b>Mercado Livre:</b> Afiliados → Relatórios → Baixar. <b>Amazon:</b> Associados → Relatórios → Relatório de ganhos → Baixar. <b>AliExpress:</b> Portals → Relatórios → Pedidos → Exportar.</p></div>
+    <div class="card"><h2>Importados</h2><div id="importados"></div></div></div><div class="esp"></div><div id="res"></div>`;
+  let loja = "";
+  $$("#loja .chip").forEach(c => c.onclick = () => { loja = c.dataset.v; $$("#loja .chip").forEach(x => x.classList.toggle("on", x === c)); });
+  $("#bt-arq").onclick = () => $("#arq").click();
+  $("#arq").onchange = () => tentar(async () => {
+    const arq = $("#arq").files[0]; if (!arq) return;
+    const r = interpretar(await lerPlanilha(arq), arq.name);
+    const lj = loja || r.loja; if (!lj) throw new Error("Não reconheci a loja desse relatório. Escolha a loja acima e importe de novo.");
+    const chave = (x) => x.pedido ? `${lj}|${x.pedido}|${x.produto}` : `${lj}|${x.data}|${x.produto}|${x.comissao}|${x.n}`;
+    const novos = new Map(dados.itens.map(x => [x.chave, x]));
+    let n = 0; r.itens.forEach(x => { x.loja = lj; x.chave = chave(x); delete x.n; if (!novos.has(x.chave)) n++; novos.set(x.chave, x); });
+    dados.itens = [...novos.values()].sort((a, b) => (b.data || "").localeCompare(a.data || ""));
+    dados.importados.unshift({ arquivo: arq.name, loja: lj, linhas: r.itens.length, quando: new Date().toISOString() });
+    dados.importados = dados.importados.slice(0, 30);
+    await gravarArq("central/comissoes.json", dados, "Comissões " + lj);
+    avisar(`✅ ${r.itens.length} linha(s) de ${lj} (${n} nova(s))`); $("#arq").value = ""; desenhar();
+  });
+  desenhar();
 };
 
 // ------------------------------------------------------------------ CONFIGURAÇÕES
